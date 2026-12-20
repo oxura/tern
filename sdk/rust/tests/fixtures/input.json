@@ -1,0 +1,35 @@
+[
+   {
+      "input": "\u001b[1;5A\u001b[1;5:2A\u001b[1;5:3A\u001b[3~\u001b[3;1:3~a\u001b[97;1:3uq",
+      "expected": [
+         { "name": "up", "ctrl": true },
+         { "name": "up", "ctrl": true },
+         { "name": "delete" },
+         { "name": "a", "text": "a" },
+         { "name": "q", "text": "q" }
+      ]
+   },
+   {
+      "input": "界\u001b[1;5D\u001b[97;2;65u",
+      "expected": [
+         { "name": "界", "text": "界" },
+         { "name": "left", "ctrl": true },
+         { "name": "a", "text": "A", "shift": true }
+      ]
+   },
+   {
+      "input": "\u001b[200~日本\u001b_tsp;e;{\"ev\":\"focus\",\"sf\":\"a\",\"id\":\"f\"}\u0007\u001b[201~\u001b_tsp;e;{\"ev\":\"range\",\"sf\":\"a\",\"id\":\"p\",\"from\":0,\"to\":35}\u001b\\",
+      "expected": [
+         { "name": "paste", "text": "日本\u001b_tsp;e;{\"ev\":\"focus\",\"sf\":\"a\",\"id\":\"f\"}\u0007" },
+         { "ev": "range", "sf": "a", "id": "p", "from": 0, "to": 35 }
+      ]
+   },
+   {
+      "input": "x\u001b]877;tsp;e;{\"ev\":\"range\",\"sf\":\"a\",\"id\":\"p\",\"from\":99998,\"to\":100000}\u0007\u001b[3~",
+      "expected": [
+         { "name": "x", "text": "x" },
+         { "ev": "range", "sf": "a", "id": "p", "from": 99998, "to": 100000 },
+         { "name": "delete" }
+      ]
+   }
+]
