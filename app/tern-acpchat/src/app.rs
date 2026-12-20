@@ -305,6 +305,15 @@ struct SignIn {
 	account:    Option<ext::AuthStatus>,
 }
 
+/// A load replays updates before its answer. Keep the previous conversation
+/// until the agent accepts it. A resume has no replay.
+struct Opening {
+	id:       acp::SessionId,
+	place:    Option<Place>,
+	previous: Option<Transcript>,
+	observer: Option<(acp::SessionId, crate::agy::Observer)>,
+}
+
 /// The session: the open one, the one being opened, its modes and legacy
 /// models, and how the sessions picker lists the others.
 struct SessionState {
@@ -313,10 +322,7 @@ struct SessionState {
 	/// Local Antigravity work belongs to one parent, even during session/load.
 	observer: Option<(acp::SessionId, crate::agy::Observer)>,
 	/// The session a load or resume is opening.
-	opening:  Option<acp::SessionId>,
-	/// The folder and directories the chat moves to once the session being
-	/// loaded opens.
-	moving:   Option<(acp::SessionId, Place)>,
+	opening:  Option<Box<Opening>>,
 	/// Which sessions the sessions picker lists.
 	scope:    overlay::Scope,
 	/// Tern's session index, for an agent that loads sessions but can't list
@@ -477,7 +483,6 @@ impl App {
 				id:       None,
 				observer: None,
 				opening:  None,
-				moving:   None,
 				scope:    overlay::Scope::Here,
 				index:    None,
 				modes:    None,

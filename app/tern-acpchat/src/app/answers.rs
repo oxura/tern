@@ -135,7 +135,10 @@ impl App {
 			},
 			Pending::Load(id) => match serde_json::from_value::<acp::LoadSessionResponse>(result) {
 				Ok(r) => self.adopt(ui, id, r.modes, r.config_options, None),
-				Err(err) => self.malformed("session/load", &err),
+				Err(err) => {
+					self.cancel_opening(ui);
+					self.malformed("session/load", &err);
+				},
 			},
 			Pending::Resume(id) => {
 				match serde_json::from_value::<acp::ResumeSessionResponse>(result) {
@@ -150,7 +153,10 @@ impl App {
 						);
 						self.adopt(ui, id, r.modes, r.config_options, None);
 					},
-					Err(err) => self.malformed("session/resume", &err),
+					Err(err) => {
+						self.cancel_opening(ui);
+						self.malformed("session/resume", &err);
+					},
 				}
 			},
 			Pending::Fork => match serde_json::from_value::<acp::ForkSessionResponse>(result) {
@@ -277,6 +283,9 @@ impl App {
 				self.open_auth_for(&err, need);
 			},
 			Pending::New(_) | Pending::Load(_) | Pending::Resume(_) | Pending::Fork => {
+				if matches!(request.what, Pending::Load(_) | Pending::Resume(_)) {
+					self.cancel_opening(ui);
+				}
 				self.transcript.error(
 					stencil_i18n::tr!("app_answers.couldn_t_open_a_session", agent = self.name()),
 					Some(err.code.to_string()),
@@ -336,7 +345,7 @@ impl App {
 		match request.what {
 			Pending::Prompt if !self.prompting() => self.end_turn(ui, End::Interrupted),
 			Pending::Load(_) | Pending::Resume(_) => {
-				self.session.opening = None;
+				self.cancel_opening(ui);
 				if self.session.id.is_none() {
 					self.new_session();
 				}

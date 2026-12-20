@@ -545,9 +545,18 @@ impl Transcript {
 		))
 	}
 
-	/// Drops every entry and the session's turn state (not [`Session`]).
-	pub fn clear(&mut self) {
-		self.reset(0);
+	/// Start a load with the current settings, moving the old entries and
+	/// their lookup tables aside rather than cloning the conversation.
+	pub fn begin_replay(&mut self) -> Self {
+		let replay = Self { next: self.next, session: self.session.clone(), ..Self::new() };
+		std::mem::replace(self, replay)
+	}
+
+	/// A partial replay may already have put its node keys on screen.
+	/// Don't reuse them for the next message after a failed load.
+	pub fn restore(&mut self, mut previous: Self) {
+		previous.next = self.next;
+		*self = previous;
 	}
 
 	fn reset(&mut self, keep: usize) {

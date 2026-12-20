@@ -11,7 +11,7 @@ use stencil_acp::{
 };
 
 use super::{
-	App, CLAUDE, Ui,
+	App, CLAUDE, Opening, Ui,
 	requests::{Pending, Request},
 };
 use crate::{
@@ -339,13 +339,24 @@ impl App {
 		let caps = self.agent.caps();
 		let load = caps.is_some_and(|c| c.load_session);
 		let resume = caps.is_some_and(|c| c.session_capabilities.resume.is_some());
-		let here = place.cwd == self.launch.cwd && place.add_dirs == self.launch.add_dirs;
-		self.session.moving = (!here && (load || resume)).then(|| (id.clone(), place.clone()));
-		self.session.opening = Some(id.clone());
+		if self.session.opening.is_some() {
+			return;
+		}
+		if load || resume {
+			let here = place.cwd == self.launch.cwd && place.add_dirs == self.launch.add_dirs;
+			self.session.opening = Some(Box::new(Opening {
+				id:       id.clone(),
+				place:    (!here).then(|| place.clone()),
+				previous: load.then(|| self.transcript.begin_replay()),
+				observer: if load {
+					self.session.observer.take()
+				} else {
+					None
+				},
+			}));
+		}
 		if load {
-			self.session.observer = None;
 			self.screen.child = None;
-			self.transcript.clear();
 			self.transcript.push(Entry::Welcome);
 			let (servers, dirs) = self.extras(&place.add_dirs);
 			let request = acp::LoadSessionRequest::new(id.clone(), place.cwd)
@@ -450,6 +461,26 @@ impl App {
 		}
 	}
 
+	/// Discard the target folder and any updates replayed before a failure.
+	pub(super) fn cancel_opening(&mut self, ui: &mut Ui) {
+		if let Some(opening) = self.session.opening.take()
+			&& let Some(previous) = opening.previous
+		{
+			self.transcript.restore(previous);
+			self.session.observer = opening.observer;
+			self.screen.child = None;
+			self.draft.completion.commands_changed();
+			ui.raw(&osc::title(
+				self
+					.transcript
+					.session
+					.title
+					.as_deref()
+					.unwrap_or_else(|| self.name()),
+			));
+		}
+	}
+
 	/// A session exists: the user variable, its modes and options, the
 	/// launch's `--model`/`--mode`/`--prompt`, then the queue.
 	pub(super) fn adopt(
@@ -463,9 +494,8 @@ impl App {
 		ui.raw(&osc::session(&self.launch.agent.id, &id.0));
 		// A load already reset the transcript before its replay. A new
 		// session or a resume keeps the scrollback, not its agent routes.
-		let replayed = self.session.opening.as_ref() == Some(&id)
-			&& self.agent.caps().is_some_and(|c| c.load_session);
-		self.session.opening = None;
+		let opening = self.session.opening.take().filter(|o| o.id == id);
+		let replayed = opening.as_ref().is_some_and(|o| o.previous.is_some());
 		if !replayed && self.session.id.as_ref().is_some_and(|old| *old != id) {
 			self.session.observer = None;
 			self.screen.child = None;
@@ -475,10 +505,9 @@ impl App {
 			self.close_session(old);
 			self.status.clear(ui);
 		}
-		if let Some((_, place)) = self.session.moving.take_if(|(session, _)| *session == id) {
+		if let Some(place) = opening.and_then(|o| o.place) {
 			self.move_to(ui, place);
 		}
-		self.session.moving = None;
 		// ACP asks clients that support config options to ignore the legacy
 		// modes when an agent sends both (pi-acp sends its thinking level as
 		// each), else the dock shows the same setting twice.

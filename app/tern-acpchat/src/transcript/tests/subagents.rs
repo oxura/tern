@@ -81,7 +81,7 @@ fn agy_launch_completion_does_not_finish_the_child_or_mix_parallel_reports() {
 	assert_eq!(t.running_subagents(), 2);
 	t.observe("parent", update(ToolStatus::Pending, ""), 2300);
 	assert_eq!(t.running_subagents(), 1, "unavailable records stop the clock");
-	t.clear();
+	t.begin_replay();
 	t.observe("parent", update(ToolStatus::Done, "Late"), 2400);
 	assert!(t.subagents().is_empty());
 }
@@ -365,7 +365,7 @@ fn a_grandchild_nests_under_its_owner() {
 	let card = at(&nodes, "main.tool:a7f3c2.a7f3c2/agent.tool:b9").expect("the grandchild card");
 	assert_eq!(card.props()["note"], "disconnected");
 
-	t.clear();
+	t.begin_replay();
 	assert!(t.subagents().is_empty());
 	assert!(!thread(&mut t, "b9", said("gone"), 1_500));
 }

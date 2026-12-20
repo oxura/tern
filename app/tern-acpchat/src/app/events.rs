@@ -149,7 +149,9 @@ impl App {
 				{
 					ui.raw(&osc::title(&title));
 					// A load's replay titles the session being opened.
-					if self.session.id.as_ref() == Some(&note.session_id) {
+					if self.session.opening.is_none()
+						&& self.session.id.as_ref() == Some(&note.session_id)
+					{
 						self.index_session(Some(&title));
 					}
 				}
@@ -209,7 +211,8 @@ impl App {
 				self.sign_in.account = Some(status);
 			},
 			Event::Subagent { session_id, update } => {
-				let owner = owner(&session_id, self.session.id.as_ref(), self.session.opening.as_ref());
+				let opening = self.session.opening.as_ref().map(|o| &o.id);
+				let owner = owner(&session_id, self.session.id.as_ref(), opening);
 				self.transcript.subagent(owner, update, now_ms());
 			},
 			Event::Terminal { id } => self.transcript.terminal_changed(&id),
@@ -222,7 +225,12 @@ impl App {
 	/// answer, unknown ids may be it; everything else is a subagent's or a
 	/// collab agent's thread.
 	fn route(&self, session: &acp::SessionId) -> Route {
-		if self.session.id.as_ref() == Some(session) || self.session.opening.as_ref() == Some(session)
+		if self.session.id.as_ref() == Some(session)
+			|| self
+				.session
+				.opening
+				.as_ref()
+				.is_some_and(|o| &o.id == session)
 		{
 			return Route::Open;
 		}
@@ -475,6 +483,7 @@ impl App {
 			self.agent.last_run = Some(LastRun { traffic, stderr: stderr.to_vec() });
 		}
 		self.agent.log_view = None;
+		self.cancel_opening(ui);
 		self.requests.clear(&mut self.overlays);
 		self.overlays.close(auth::KEY);
 		// An unanswered steer may never have reached the turn: it goes again

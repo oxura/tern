@@ -321,6 +321,24 @@ fn a_new_session_replaces_the_conversation_and_its_title() {
 }
 
 #[test]
+fn a_failed_load_restores_the_chat_without_reusing_partial_replay_keys() {
+	let mut t = Transcript::new();
+	t.notice(Tone::Info, "old chat");
+	t.session.title = Some("original".into());
+	let previous = t.begin_replay();
+	t.notice(Tone::Info, "partial replay");
+	t.session.title = Some("other".into());
+	let discarded = t.items()[0].id;
+
+	t.restore(previous);
+	t.notice(Tone::Error, "load failed");
+	assert_eq!(t.session.title.as_deref(), Some("original"));
+	assert!(matches!(t.get(0), Some(Entry::Notice { text, .. }) if text == "old chat"));
+	assert!(matches!(t.get(1), Some(Entry::Notice { text, .. }) if text == "load failed"));
+	assert!(t.items()[1].id > discarded);
+}
+
+#[test]
 fn a_refused_prompt_is_taken_back_and_its_resend_streams_into_a_new_turn() {
 	let mut t = Transcript::new();
 	t.submit("first", 0, 1_000);
