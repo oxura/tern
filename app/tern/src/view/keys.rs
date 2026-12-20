@@ -2093,10 +2093,7 @@ mod tests {
 		assert_eq!(mode(&app), Some(Mode::Source));
 	}
 
-	/// On PC keyboards kitty's paste key over a terminal pastes into a
-	/// focused text field (an omp popup's), not the pane's program.
-	#[test]
-	fn ctrl_shift_v_pastes_into_a_focused_field_over_a_terminal() {
+	fn pc_terminal(dir: &std::path::Path) -> (Tern, stencil_termview::Keyboard) {
 		let settings = crate::settings::Settings {
 			shell: String::from("/bin/sh"),
 			swap_ctrl_cmd: true,
@@ -2104,13 +2101,46 @@ mod tests {
 		};
 		let keyboard = settings.keyboard();
 		assert!(keyboard.is_pc());
-		let dir = tempfile::tempdir().expect("tmp");
-		let session = crate::session::Session::new(settings, dir.path().to_path_buf(), true);
+		let session = crate::session::Session::new(settings, dir.to_path_buf(), true);
 		let mut app = Tern::new(session);
 		app.session.set_wake(stencil_thread::Wake::Noop);
 		app.ui.set_viewport(1280.0, 800.0, 1.0);
 		apply(&mut app);
 		app.render();
+		(app, keyboard)
+	}
+
+	#[test]
+	fn ctrl_shift_z_reopens_a_closed_note_over_a_terminal() {
+		use crate::view::file;
+		let dir = tempfile::tempdir().expect("tmp");
+		let (mut app, keyboard) = pc_terminal(dir.path());
+		let mods = Held { shift: true, ctrl: true, ..Held::default() }.modifiers(keyboard.keymap());
+		let undo = letter('z', mods);
+		assert_eq!(resolve(&app, &undo), Some(Resolved::Run(Action::Run(Command::PromptUp))));
+
+		let id = file::seeded_note(&mut app, "Groceries".into()).expect("note");
+		let note = app
+			.session
+			.pane(id)
+			.expect("pane")
+			.file()
+			.expect("note block")
+			.file
+			.clone();
+		file::close_now(&mut app, id);
+		assert!(file::note_undo_pending(&app));
+		type_key(&mut app, &undo);
+		assert!(!file::note_undo_pending(&app));
+		assert_eq!(app.session.blocks_showing(&note).len(), 1);
+	}
+
+	/// On PC keyboards kitty's paste key over a terminal pastes into a
+	/// focused text field (an omp popup's), not the pane's program.
+	#[test]
+	fn ctrl_shift_v_pastes_into_a_focused_field_over_a_terminal() {
+		let dir = tempfile::tempdir().expect("tmp");
+		let (mut app, keyboard) = pc_terminal(dir.path());
 		let field = app.ui.create(Tag::Input);
 		let body = app.ui.body();
 		app.ui.append(body, field);

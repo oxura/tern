@@ -788,6 +788,9 @@ pub const DEFAULTS: &[(&str, Action)] = &[
 	("apple:cmd+page_down", Action::Run(Command::PageDown)),
 	("apple:cmd+home", Action::Run(Command::ScrollTop)),
 	("apple:cmd+end", Action::Run(Command::ScrollBottom)),
+	// On PCs the toast's Undo shares Ctrl+Shift+Z with both jumps.
+	// Try it first: it applies only while there's something to reopen.
+	("cmd+z", Action::Run(Command::ReopenNote)),
 	// In a chat (omp's) the replies are what a prompt jump goes back to.
 	("pc:ctrl+shift+z", Action::Run(Command::ReplyStart)),
 	("pc:ctrl+shift+z", Action::Run(Command::PromptUp)),
@@ -861,7 +864,6 @@ pub const DEFAULTS: &[(&str, Action)] = &[
 	("pc:ctrl+alt+shift+h", Action::Run(Command::ReplaceInProject)),
 	("alt+shift+f", Action::Run(Command::FormatDocument)),
 	("alt+cmd+n", Action::Run(Command::NewNote)),
-	("cmd+z", Action::Run(Command::ReopenNote)),
 	// Save keeps ⌘ on Ctrl as the editors' chords do: Ctrl+S, as in every
 	// PC editor (Ctrl+Shift+S pastes the selection in a terminal). Plain
 	// Ctrl+S reaches the program elsewhere (XOFF).
