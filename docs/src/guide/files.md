@@ -136,6 +136,16 @@ unsupported file. Click the widget for server details, to enable servers, or to 
 after installing one. Settings › Files & Editor › Language Servers lets you turn
 individual features off or specify a different server command.
 
+In **Custom server commands**, use a name on the host’s PATH, an absolute path
+or a path from the host’s home folder, e.g. `rust=~/.cargo/bin/rust-analyzer; go=~/go/bin/gopls`.
+The same applies to `servers.*.command` in `settings.json`. Tern expands `~/`
+only at the start of the executable path. Arguments are literal; no shell runs.
+
+Spaces in your home folder are fine: Tern expands `~/` after splitting the
+command into words. If the path you **type** contains spaces, use
+`servers.*.command` in `settings.json` and put arguments in `args`. Quoting
+the path in **Custom server commands** won't keep the words together.
+
 A server keeps running for a while after its last file (or plugin query) closes, so reopening
 a file doesn't restart it: 60 seconds by default, up to an hour. Settings › Files & Editor ›
 Language Servers › **Idle timeout** changes it; **Off** stops the server at once. In

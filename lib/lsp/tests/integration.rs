@@ -87,17 +87,16 @@ fn test_env(_program: &str) -> HostEnvironment {
 		entered.send(()).unwrap();
 		release.recv_timeout(Duration::from_secs(5)).unwrap();
 	}
-	// Explicit environment without PATH or ambient Zed discovery dirs
-	// (HOME/XDG_DATA_HOME/LOCALAPPDATA) so missing-server tests do not depend
-	// on binaries installed on the host.
-	#[cfg(windows)]
-	let vars: Vec<(String, String)> = std::env::var("SYSTEMROOT")
-		.ok()
-		.map(|v| (String::from("SYSTEMROOT"), v))
-		.into_iter()
-		.collect();
-	#[cfg(not(windows))]
-	let vars: Vec<(String, String)> = Vec::new();
+	// Only the test host's home contains the server. Don't inherit PATH
+	// or the developer's Zed discovery directories.
+	let exe = std::env::current_exe().unwrap();
+	let home = if cfg!(windows) { "USERPROFILE" } else { "HOME" };
+	let mut vars = vec![(home.to_owned(), exe.parent().unwrap().to_str().unwrap().to_owned())];
+	if cfg!(windows)
+		&& let Ok(root) = std::env::var("SYSTEMROOT")
+	{
+		vars.push(("SYSTEMROOT".to_owned(), root));
+	}
 	HostEnvironment::Login(Cow::Owned(vars))
 }
 
@@ -480,8 +479,6 @@ fn run_tests() {
 	// 1. Default config MUST be disabled and spawn zero servers.
 	let default_cfg = LspConfig::default();
 	assert!(!default_cfg.enabled, "LSP must be default OFF");
-	// An empty host search path makes installed-server discovery independent
-	// of the developer's machine. The explicit test command is absolute.
 	let mgr = LspManager::with_host_env(default_cfg, test_env);
 	mgr.did_open(file.clone(), 1, Rope::from(initial));
 	assert!(mgr.client_for(&file).is_none(), "no server may spawn when LSP is disabled");
@@ -498,7 +495,7 @@ fn run_tests() {
 	enabled_cfg.servers.insert(
 		"rust".to_owned(),
 		serde_json::from_value(json!({
-			"command": exe,
+			"command": format!("~/{}", exe.file_name().unwrap().to_str().unwrap()),
 			"args": ["--mock-server"],
 			"initialization_options": options,
 		}))
