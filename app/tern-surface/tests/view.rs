@@ -10870,6 +10870,39 @@ fn a_picker_row_follows_its_item_and_redraws_only_when_its_item_changes() {
 }
 
 #[test]
+fn two_taps_on_a_phone_picker_row_dont_activate_it_three_times() {
+	let mut pane = Pane::new();
+	pane.phone = true;
+	open_picker(
+		&mut pane,
+		json!({
+			"title": "Snippets", "items": [{"id":"a","label":"Alpha"}, {"id":"b","label":"Beta"}],
+			"selected": "a"
+		}),
+	);
+	pane.pass(600.0);
+	pane.events();
+	let row = all(&pane, "#pk-b")[0];
+	let at = pane.middle(row);
+	for clicks in 1..=2 {
+		pane.app.ui.handle_input(InputEvent::PointerDown {
+			x: at.x,
+			y: at.y,
+			button: PointerButton::Primary,
+			clicks,
+			pointer: crate::support::FINGER,
+			mods: Modifiers::default(),
+		});
+		pane.lift(at);
+		pane.sync();
+		assert_eq!(pane.events(), [
+			json!({"ev":"select", "sf":"s1", "id":"pk", "item":"b"}),
+			json!({"ev":"activate", "sf":"s1", "id":"pk", "item":"b"}),
+		]);
+	}
+}
+
+#[test]
 fn a_select_only_phone_picker_commits_by_action_but_desktop_still_activates() {
 	let mut pane = Pane::new();
 	pane.phone = true;

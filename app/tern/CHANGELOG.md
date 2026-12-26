@@ -13,6 +13,12 @@ versions (`src/changelog.rs`).
 
 ## Unreleased
 
+### Fixed
+
+#### iOS & Android
+
+- Tapping a picker row twice could apply the choice three times
+
 ## 1.0.4
 
 ### Added
