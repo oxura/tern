@@ -445,6 +445,25 @@ jobs:
 }
 
 #[test]
+fn quoted_conditions_keep_the_last_character_during_yaml_recovery() {
+	for (text, fault) in [
+		("if: \"é", "é"),
+		("if: 'github.ref == 東\nname: CI", "東"),
+		("if: \"githb", "githb"),
+		("if: 'githb'", "githb"),
+		("if: 'github.ref ''", "''"),
+		("if: 'github.ref ''\nname: CI", "''"),
+		("if: 'github.ref '''", "''"),
+	] {
+		let tree = yaml::parse(text);
+		let issues = lint(&Workflow::read(&tree), &tree, text);
+		assert_eq!(issues.len(), 1, "{text}");
+		assert_eq!(&text[issues[0].span.clone()], fault);
+	}
+	assert!(problems("if: \"github.ref == 'réf'\"").is_empty());
+}
+
+#[test]
 fn expression_parser() {
 	let e = expr::parse("!(a.b[0].c || contains(x.*.y, 'it''s')) && 0x10 >= -1.5e2").unwrap();
 	let mut members = Vec::new();

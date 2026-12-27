@@ -1,6 +1,6 @@
 //! actionlint-style checks over a workflow, with spans into its text.
 
-use std::ops::Range;
+use std::{collections::HashSet, ops::Range};
 
 use super::{
 	Action, Job, Problem, Workflow,
@@ -339,6 +339,15 @@ impl Lint<'_> {
 	}
 
 	fn expressions(&mut self) {
+		// The YAML reader marks an unclosed scalar at its opening quote.
+		// The last quote in such a scalar can be part of an escape.
+		let unclosed: HashSet<_> = self
+			.tree
+			.errors
+			.iter()
+			.filter(|e| matches!(self.text.get(e.span.clone()), Some("'" | "\"")))
+			.map(|e| e.span.start)
+			.collect();
 		for id in self.tree.ids() {
 			let node = self.tree.node(id);
 			let Value::Str(value) = &node.value else {
@@ -347,8 +356,14 @@ impl Lint<'_> {
 			let src = &self.text[node.span.clone()];
 			if node.name() == Some("if") && !value.contains("${{") {
 				let (base, body) = match src.as_bytes().first() {
-					Some(b'"' | b'\'') if src.len() >= 2 => {
-						(node.span.start + 1, &src[1..src.len() - 1])
+					Some(&quote @ (b'"' | b'\'')) => {
+						let body = &src[1..];
+						let body = if unclosed.contains(&node.span.start) {
+							body
+						} else {
+							body.strip_suffix(char::from(quote)).unwrap_or(body)
+						};
+						(node.span.start + 1, body)
 					},
 					Some(b'|' | b'>') => (node.span.start, value.as_str()),
 					_ => (node.span.start, src),
