@@ -132,6 +132,28 @@ fn has_class_under(ui: &Document, el: NodeId, class: &str) -> bool {
 }
 
 #[test]
+fn the_grip_stays_centered_on_the_first_line_under_zoom() {
+	for zoom in [9.0 / 13.0, 28.0 / 13.0] {
+		let mut app = app("# Heading\n\nFirst line  \nSecond line\n");
+		let root = app.md().root();
+		app.ui.set_style(root, format!("zoom:{zoom}"));
+		let mut clock = Clock(16.0);
+		clock.run(&mut app, 16.0);
+		for i in 0..2 {
+			let pos = pos_of(&mut app, i);
+			let grip = grip_of(&mut app, &mut clock, pos);
+			let line = app
+				.with(|md, ui, _| md.editor.coords_at_pos(ui, pos + 1, 1))
+				.expect("first line");
+			assert!(
+				(grip.y - line.center().y).abs() <= 1.5,
+				"zoom {zoom}, block {i}: grip {grip:?}, first line {line:?}"
+			);
+		}
+	}
+}
+
+#[test]
 fn the_order_shown_while_dragging_is_the_order_dropped() {
 	let mut app = app(SIX);
 	let mut clock = Clock(16.0);

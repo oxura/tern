@@ -298,11 +298,14 @@ fn position(ed: &MarkdownEditor, ui: &mut UiDoc, els: Els, unit: (usize, usize),
 		.filter(|&h| h < unit.1)
 		.and_then(|h| ed.editor.coords_at_pos(ui, h, 1))
 		.filter(|l| l.y >= rect.y - 1.0 && l.bottom() <= rect.bottom() + 1.0);
-	let mid = line.map_or_else(|| rect.y + rect.h.min(HANDLE_H) / 2.0, |l| l.y + l.h / 2.0);
 	let col = ui.rect_now(ed.col).raw();
 	let z = ui.current_zoom(ed.col).max(0.01);
+	// The block and its line are in viewport px; only the offsets set on
+	// the handle are in column px.
+	let height = HANDLE_H * z;
+	let mid = line.map_or_else(|| rect.y + rect.h.min(height) / 2.0, |l| l.y + l.h / 2.0);
 	ui.style(els.root)
-		.set(P::Top, ((mid - HANDLE_H / 2.0 - col.y) / z).round())
+		.set(P::Top, ((mid - height / 2.0 - col.y) / z).round())
 		.set(P::Left, ((left - col.x) / z).round());
 	ui.add_class(els.root, "on");
 }
